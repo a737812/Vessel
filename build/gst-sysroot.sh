@@ -298,8 +298,10 @@ done
 if [ -n "$CPU_ARGS" ]; then CPU_ARGS="$CPU_ARGS, "; fi
 CPU_ARGS="$CPU_ARGS'-I$SYSROOT/usr/include'"
 
-# --- workaround for lld "stray --end-group" + static circular deps:
-# strip the group flags and force-whole-archive every static archive instead ---
+# --- workaround: clang mis-parses the empty `-Wl,-rpath,` argument: it swallows
+# the next argument as the rpath value, which turns the following
+# `-Wl,--start-group` into garbage and makes lld fail with "stray --end-group".
+# Drop the empty rpath in a cc wrapper; keep every other flag (incl. the group). ---
 NDK_CC_WRAP="$WORK_DIR/ndk-cc-nowrap.sh"
 cat > "$NDK_CC_WRAP" <<'WRAPEOF'
 #!/bin/bash
@@ -307,10 +309,9 @@ real="__REAL__"
 args=()
 for a in "$@"; do
   case "$a" in
-    -Wl,--start-group|-Wl,--end-group) continue ;;
-    *.a) args+=("-Wl,--whole-archive" "$a" "-Wl,--no-whole-archive") ;;
-    *) args+=("$a") ;;
+    -Wl,-rpath,|-Wl,-rpath) continue ;;
   esac
+  args+=("$a")
 done
 exec "$real" "${args[@]}"
 WRAPEOF
