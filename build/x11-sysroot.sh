@@ -233,10 +233,23 @@ for entry in "${PACKAGES[@]}"; do
 
   if [ ! -f "$tarball" ]; then
     info "fetching $(basename "$url")"
-    curl -fSL --retry 3 -o "$tarball.part" "$url" \
+    if ! curl -fSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 -o "$tarball.part" "$url"; then
+      alt=""
+      case "$url" in
+        *gmplib.org/download/gmp/*) alt="https://ftp.gnu.org/gnu/gmp/$(basename "$url")" ;;
+        *ftp.gnu.org/gnu/*) alt="https://mirrors.kernel.org/gnu/${url#https://ftp.gnu.org/gnu/}" ;;
+        *gnupg.org/ftp/gcrypt/*) alt="https://mirrors.kernel.org/gcrypt/${url#https://www.gnupg.org/ftp/gcrypt/}" ;;
+        *sourceforge.net/project/freetype/*) alt="https://mirrors.kernel.org/sourceforge/freetype/$(basename "$url")" ;;
+      esac
+      if [ -n "$alt" ]; then
+        info "retry from mirror: $alt"
+        curl -fSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 -o "$tarball.part" "$alt" \
+          || die "download failed: $url (mirror $alt also failed)"
+      else
+        die "download failed: $url"
+      fi
+    fi
       || die "download failed: $url
-     Check the version pin for $dirname in native/pins.env — upstream removes
-     nothing, so a 404 here means the version string is wrong."
     mv "$tarball.part" "$tarball"
   fi
 
