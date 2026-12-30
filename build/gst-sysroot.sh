@@ -298,7 +298,8 @@ done
 if [ -n "$CPU_ARGS" ]; then CPU_ARGS="$CPU_ARGS, "; fi
 CPU_ARGS="$CPU_ARGS'-I$SYSROOT/usr/include'"
 
-# --- ndk clang 21 lld rejects meson's -Wl,--start-group/-Wl,--end-group pair (stray --end-group) ---
+# --- workaround for lld "stray --end-group" + static circular deps:
+# strip the group flags and force-whole-archive every static archive instead ---
 NDK_CC_WRAP="$WORK_DIR/ndk-cc-nowrap.sh"
 cat > "$NDK_CC_WRAP" <<'WRAPEOF'
 #!/bin/bash
@@ -307,8 +308,9 @@ args=()
 for a in "$@"; do
   case "$a" in
     -Wl,--start-group|-Wl,--end-group) continue ;;
+    *.a) args+=("-Wl,--whole-archive" "$a" "-Wl,--no-whole-archive") ;;
+    *) args+=("$a") ;;
   esac
-  args+=("$a")
 done
 exec "$real" "${args[@]}"
 WRAPEOF
