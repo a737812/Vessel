@@ -233,7 +233,10 @@ for entry in "${PACKAGES[@]}"; do
 
   if [ ! -f "$tarball" ]; then
     info "fetching $(basename "$url")"
-    if ! curl -fSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 -o "$tarball.part" "$url"; then
+    fetched=0
+    if curl -fSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 -o "$tarball.part" "$url"; then
+      fetched=1
+    else
       alt=""
       case "$url" in
         *gmplib.org/download/gmp/*) alt="https://ftp.gnu.org/gnu/gmp/$(basename "$url")" ;;
@@ -243,13 +246,10 @@ for entry in "${PACKAGES[@]}"; do
       esac
       if [ -n "$alt" ]; then
         info "retry from mirror: $alt"
-        curl -fSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 -o "$tarball.part" "$alt" \
-          || die "download failed: $url (mirror $alt also failed)"
-      else
-        die "download failed: $url"
+        curl -fSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 30 -o "$tarball.part" "$alt" && fetched=1
       fi
     fi
-      || die "download failed: $url
+    [ "$fetched" = "1" ] || die "download failed: $url"
     mv "$tarball.part" "$tarball"
   fi
 
