@@ -298,11 +298,31 @@ done
 if [ -n "$CPU_ARGS" ]; then CPU_ARGS="$CPU_ARGS, "; fi
 CPU_ARGS="$CPU_ARGS'-I$SYSROOT/usr/include'"
 
+# --- ndk clang 21 lld rejects meson's -Wl,--start-group/-Wl,--end-group pair (stray --end-group) ---
+NDK_CC_WRAP="$WORK_DIR/ndk-cc-nowrap.sh"
+cat > "$NDK_CC_WRAP" <<'WRAPEOF'
+#!/bin/bash
+real="__REAL__"
+args=()
+for a in "$@"; do
+  case "$a" in
+    -Wl,--start-group|-Wl,--end-group) continue ;;
+  esac
+  args+=("$a")
+done
+exec "$real" "${args[@]}"
+WRAPEOF
+sed -i "s|__REAL__|$NDK_CC|" "$NDK_CC_WRAP"
+chmod +x "$NDK_CC_WRAP"
+NDK_CXX_WRAP="$WORK_DIR/ndk-cxx-nowrap.sh"
+sed "s|$NDK_CC|$NDK_CXX|" "$NDK_CC_WRAP" > "$NDK_CXX_WRAP"
+chmod +x "$NDK_CXX_WRAP"
+
 CROSS="$WORK_DIR/gst-cross.ini"
 cat > "$CROSS" <<EOF
 [binaries]
-c = '$NDK_CC'
-cpp = '$NDK_CXX'
+c = '$NDK_CC_WRAP'
+cpp = '$NDK_CXX_WRAP'
 ar = '$NDK_BIN/llvm-ar'
 ranlib = '$NDK_BIN/llvm-ranlib'
 strip = '$NDK_BIN/llvm-strip'
