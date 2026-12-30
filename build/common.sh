@@ -100,7 +100,7 @@ load_config() {
   # shellcheck disable=SC1091
   . "$NATIVE_DIR/pins.env"
 
-  local target="${VESSEL_TARGET:-${TARGET:-generic}}"
+  local target="${VESSEL_TARGET:-generic}"
   local target_file="$COMMON_SH_DIR/targets/$target.env"
   [ -f "$target_file" ] || die "unknown target '$target' (no $target_file)"
   # shellcheck disable=SC1090
