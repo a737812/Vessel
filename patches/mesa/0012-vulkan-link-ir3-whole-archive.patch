@@ -1,23 +1,30 @@
-freedreno/vulkan: link the ir3 static library with --whole-archive.
+freedreno/vulkan: link the freedreno static libraries with --whole-archive.
 
-On turnip/gen8 head the final libvulkan_freedreno.so link resolves no ir3_*
-symbols from libfreedreno_ir3.a (ld.lld reports undefined symbol ir3_*),
-even though the archive is built and listed inside --start-group. Linking it
-with link_whole drags every ir3 object in directly, which resolves the
-references and removes the dependency on the archive index.
+On turnip/gen8 head the final libvulkan_freedreno.so link fails in ld.lld
+with "undefined symbol" for symbols that are present in the static archives
+(ir3_*, fdl6_*, fd6_*), even though the archives are built and listed inside
+--start-group. Linking those archives with link_whole drags every object in
+directly, which resolves the references and removes the dependency on the
+archive index.
 
 --- a/src/freedreno/vulkan/meson.build
 +++ b/src/freedreno/vulkan/meson.build
-@@ -202,9 +202,11 @@
+@@ -202,12 +202,15 @@
  libvulkan_freedreno = shared_library(
    'vulkan_freedreno',
    [libtu_files, tu_drirc, tu_entrypoints, tu_tracepoints, freedreno_xml_header_files, sha1_h, u_format_pack_h, bvh_spv],
    include_directories : libtu_includes,
 +  link_whole : [
 +    libfreedreno_ir3,
++    libfreedreno_layout,
++    libfreedreno_perfcntrs,
++    libfreedreno_common,
 +  ],
    link_with : [
 -    libfreedreno_ir3,
-     libfreedreno_layout,
-     libfreedreno_perfcntrs,
+-    libfreedreno_layout,
+-    libfreedreno_perfcntrs,
      tu_link_with,
+   ],
+   dependencies : [
+     idep_libfreedreno_common,
