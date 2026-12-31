@@ -396,9 +396,17 @@ for dp, _, fs in os.walk(os.path.join(root, "src")):
         p = os.path.join(dp, f)
         s = open(p, encoding="utf-8", errors="replace").read()
         if "link_with" not in s:
+            if "'-Wl,--version-script', join_paths(" in s:
+                res = s.replace("'-Wl,--version-script', join_paths(", "'-Wl,--version-script=' + join_paths(")
+                open(p, "w", encoding="utf-8").write(res)
+                print("fixed version-script flag in", p)
             continue
         n = s.count("link_with")
         res = s.replace("link_with", "link_whole")
+        # lld only accepts --version-script=FILE; with the two-element form the
+        # driver forwards "FILE" as a plain input and lld dies with
+        # "vulkan.sym: unknown file type".
+        res = res.replace("'-Wl,--version-script', join_paths(", "'-Wl,--version-script=' + join_paths(")
         open(p, "w", encoding="utf-8").write(res)
         total += n
         print("patched", p, n)
