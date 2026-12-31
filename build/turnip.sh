@@ -402,6 +402,11 @@ meson setup "$BUILD" "$SRC" \
 # way; if a future build fails on a missing host-detected header, this is why.
 
 log "building $COMPONENT"
+# turnip/gen8 head (2026): src/freedreno/vulkan/meson.build links the ir3
+# static lib without a target dependency, so with a high -j the final
+# .so link can start while ir3 objects are still compiling and fails with
+# "undefined symbol: ir3_*". Build the archive up front to serialize it.
+ninja -C "$BUILD" -j "$(build_jobs 1)" src/freedreno/ir3/libfreedreno_ir3.a || true
 ninja -C "$BUILD" -j "$(build_jobs 1)"
 
 SO="$BUILD/src/freedreno/vulkan/libvulkan_freedreno.so"
