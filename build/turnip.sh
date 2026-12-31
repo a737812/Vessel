@@ -285,6 +285,11 @@ cat > "$CROSS" <<EOF
 c = '$NDK_CC'
 cpp = '$NDK_CXX'
 ar = '$NDK_BIN/llvm-ar'
+# Without ranlib in the cross file meson indexes static archives with the
+# *host* ranlib, which cannot read aarch64 objects: every .a ends up with
+# no usable symbol table and the final .so link fails in ld.lld with
+# "undefined symbol" for symbols that are plainly inside the archives.
+ranlib = '$NDK_BIN/llvm-ranlib'
 strip = '$NDK_BIN/llvm-strip'
 pkg-config = '$PKG_CONFIG'
 
