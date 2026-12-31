@@ -388,7 +388,53 @@ fi
 python3 - "$SRC" <<'PYFIX'
 import os, sys
 root = sys.argv[1]
-n = 0
+
+def transform(s):
+    out = []
+    i = 0
+    n = len(s)
+    changed = 0
+    key = "declare_dependency("
+    while True:
+        j = s.find(key, i)
+        if j < 0:
+            out.append(s[i:])
+            break
+        out.append(s[i:j])
+        k = j + len(key)
+        depth = 1
+        instr = None
+        incomm = False
+        while k < n and depth > 0:
+            c = s[k]
+            if incomm:
+                if c == "\n":
+                    incomm = False
+            elif instr:
+                if c == "\\":
+                    k += 2
+                    continue
+                if c == instr:
+                    instr = None
+            else:
+                if c == "#":
+                    incomm = True
+                elif c in "'\"":
+                    instr = c
+                elif c == "(":
+                    depth += 1
+                elif c == ")":
+                    depth -= 1
+            k += 1
+        blk = s[j:k]
+        nb = blk.replace("link_with", "link_whole")
+        if nb != blk:
+            changed += 1
+        out.append(nb)
+        i = k
+    return "".join(out), changed
+
+total = 0
 for dp, _, fs in os.walk(os.path.join(root, "src")):
     for f in fs:
         if f != "meson.build":
@@ -397,33 +443,12 @@ for dp, _, fs in os.walk(os.path.join(root, "src")):
         s = open(p, encoding="utf-8", errors="replace").read()
         if "declare_dependency" not in s or "link_with" not in s:
             continue
-        res = s
-        pos = 0
-        while True:
-            m = res.find("declare_dependency(", pos)
-            if m < 0:
-                break
-            j = m + len("declare_dependency(")
-            depth = 1
-            while j < len(res) and depth > 0:
-                c = res[j]
-                if c == "(":
-                    depth += 1
-                elif c == ")":
-                    depth -= 1
-                j += 1
-            blk = res[m:j]
-            if "link_with" in blk:
-                nb = blk.replace("link_with", "link_whole")
-                res = res[:m] + nb + res[j:]
-                n += 1
-                pos = m + len(nb)
-            else:
-                pos = j
-        if res != s:
+        res, c = transform(s)
+        if c:
             open(p, "w", encoding="utf-8").write(res)
-            print("patched", p)
-print("rewrote link_with -> link_whole in", n, "declare_dependency blocks")
+            total += c
+            print("patched", p, c)
+print("rewrote link_with -> link_whole in", total, "declare_dependency blocks")
 PYFIX
 
 meson setup "$BUILD" "$SRC" \
