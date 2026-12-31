@@ -239,7 +239,11 @@ fi
 # from Mesa's own `dep_android`.
 LINK_ARGS=""
 if [ "$TURNIP_VARIANT" = icd ]; then
-  LINK_ARGS="'-llog', '-lsync', '-lnativewindow', '-landroid'"
+  # --allow-multiple-definition: the link_with -> link_whole rewrite below can
+  # list the same helper archive (blake3, mesautil) through two dependency
+  # chains; lld would call that a duplicate symbol. The copies are identical
+  # objects from the same archive, so keeping the first definition is correct.
+  LINK_ARGS="'-llog', '-lsync', '-lnativewindow', '-landroid', '-Wl,--allow-multiple-definition'"
 
   # …except `sync_wait`, which is the one that is genuinely not there. The NDK's
   # libsync.so exports only sync_merge, sync_file_info and sync_file_info_free —
